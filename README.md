@@ -6,7 +6,7 @@
 
 *Grounded in both official model prompting & customization guides — fix silent 24 KB truncation, eliminate cross-client skill collisions, and curb agent reward-hacking before burning fresh quotas.*
 
-[![Release](https://img.shields.io/badge/Release-v0.1.0-8B5CF6?style=for-the-badge)](https://github.com/justianbuilds/codex-gemini-config/releases)
+[![Release](https://img.shields.io/badge/Release-v0.2.0-8B5CF6?style=for-the-badge)](https://github.com/justianbuilds/codex-gemini-config/releases)
 [![Models](https://img.shields.io/badge/Tuned_For-GPT--6.3_Astra_%7C_Gemini_4_Neon_%2F_Carbon-111827?style=for-the-badge)](#quick-setup)
 [![Zero Deps](https://img.shields.io/badge/Auditor-Python_Stdlib_Only-2AB878?style=for-the-badge)](#1-second-read-only-config-audit)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](LICENSE)
