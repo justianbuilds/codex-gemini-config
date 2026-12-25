@@ -1,0 +1,11 @@
+# Minimal OpenAI Codex config.toml additions (~/.codex/config.toml)
+# Merge these keys into your existing config.toml — do not overwrite auth or project trust sections.
+
+# Raise the combined project doc budget so layered repo AGENTS.md files do not get cut off prematurely
+# (Still keep each individual file < 24,000 bytes if you share it with Google Antigravity!)
+project_doc_max_bytes = 98304
+
+# Example: disable a heavy local skill without deleting it from disk
+# [[skills.config]]
+# path = "~/.agents/skills/heavy-optional-skill/SKILL.md"
+# enabled = false
