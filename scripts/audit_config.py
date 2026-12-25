@@ -3,10 +3,13 @@
 
 Checks:
 1. Per-file UTF-8 byte limits against Google Antigravity's 24,000-byte silent truncation ceiling
-   (AGENTS.md, GEMINI.md, rules/*.md, SKILL.md).
-2. Cross-client global skill duplication, shadowing copies vs. symlinks, and global skill bloat.
-3. Stray backup files (.bak / .bak-*) left inside rules/ or skills/ scan directories.
-4. Frontmatter validity in rules/*.md (trigger, description) and SKILL.md (name, description).
+   and 20,000-char compaction safety headroom (AGENTS.md, GEMINI.md, rules/*.md, SKILL.md).
+2. Cross-client global skill duplication, shadowing copies vs. symlinks, broken symlinks, and global skill bloat.
+3. Stray backup files (.bak / .bak-* / ~ / .orig) left inside rules/ or skills/ scan directories.
+4. Frontmatter validity in rules/*.md (trigger, description) and SKILL.md (open-standard name format,
+   folder parity, description length <= 500/1,024 chars, forbidden '<' / '>' angle brackets).
+5. Skill portability & hygiene: line ceiling (<= 500 lines), escaping Markdown links (../, /Users/, /home/, ~),
+   and hardcoded personal home paths.
 
 100% read-only. Never reads auth/credential files and never modifies disk state.
 """
@@ -26,7 +29,16 @@ from typing import Dict, List, Optional, Tuple
 HARD_BYTE_LIMIT = 24_000
 WARN_BYTE_LIMIT = 20_000
 RECOMMENDED_MAX_GLOBAL_SKILLS = 8
+SKILL_NAME_MAX_LEN = 64
+SKILL_DESC_WARN_LEN = 500
+SKILL_DESC_HARD_LEN = 1_024
+SKILL_LINE_WARN_LIMIT = 500
 VALID_TRIGGERS = {"model_decision", "glob", "always_on", "manual"}
+
+SKILL_NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+ESCAPING_LINK_RE = re.compile(r"\]\((?:\.\./|/Users/|/home/|~/|[A-Za-z]:\\Users\\)")
+PERSONAL_HOME_RE = re.compile(r"(?:/Users|/home)/([A-Za-z0-9._-]+)/")
+PLACEHOLDER_USERS = {"user", "username", "yourname", "you", "me", "alice", "bob", "example", "runner", "ci"}
 
 
 @dataclass
@@ -56,6 +68,7 @@ class AuditReport:
 
 
 def parse_frontmatter(text: str) -> Tuple[Optional[Dict[str, str]], Optional[str]]:
+    """Parse minimal YAML frontmatter including single-line values and block scalars (>, >-, |, |-)."""
     if not text.startswith("---\n") and not text.startswith("---\r\n"):
         return None, None
     lines = text.splitlines()
@@ -66,17 +79,49 @@ def parse_frontmatter(text: str) -> Tuple[Optional[Dict[str, str]], Optional[str
             break
     if end_idx is None:
         return None, "Unclosed YAML frontmatter delimiter '---'"
+
     meta: Dict[str, str] = {}
-    for line in lines[1:end_idx]:
-        stripped = line.strip()
+    idx = 1
+    while idx < end_idx:
+        raw_line = lines[idx]
+        stripped = raw_line.strip()
         if not stripped or stripped.startswith("#"):
+            idx += 1
             continue
-        m = re.match(r"^([A-Za-z0-9_-]+)\s*:\s*(.*)$", stripped)
-        if m:
-            key = m.group(1)
-            val = m.group(2).strip().strip('"').strip("'")
-            meta[key] = val
+        m = re.match(r"^([A-Za-z0-9_-]+)\s*:\s*(.*)$", raw_line)
+        if not m:
+            idx += 1
+            continue
+        key = m.group(1)
+        val = m.group(2).strip()
+        if val in (">", ">-", ">+", "|", "|-", "|+"):
+            block_lines: List[str] = []
+            idx += 1
+            while idx < end_idx:
+                nxt = lines[idx]
+                if nxt.startswith((" ", "\t")) or nxt.strip() == "":
+                    block_lines.append(nxt.strip())
+                    idx += 1
+                else:
+                    break
+            joiner = "\n" if val.startswith("|") else " "
+            meta[key] = joiner.join(part for part in block_lines if part).strip()
+            continue
+        if (val.startswith('"') and val.endswith('"')) or (val.startswith("'") and val.endswith("'")):
+            val = val[1:-1]
+        meta[key] = val
+        idx += 1
     return meta, None
+
+
+def strip_frontmatter(text: str) -> str:
+    if not text.startswith("---\n") and not text.startswith("---\r\n"):
+        return text
+    lines = text.splitlines()
+    for idx in range(1, len(lines)):
+        if lines[idx].strip() == "---":
+            return "\n".join(lines[idx + 1 :])
+    return text
 
 
 def display_path(p: Path, home: Path) -> str:
@@ -105,11 +150,12 @@ def audit_markdown_file(path: Path, home: Path, report: AuditReport, kind: str) 
         )
     elif size >= WARN_BYTE_LIMIT:
         headroom = HARD_BYTE_LIMIT - size
+        extra = " and 20,000-char compaction ceiling" if kind == "skill" else ""
         report.add(
             "WARN",
             "byte-limit",
             label,
-            f"{size:,} bytes is close to the {HARD_BYTE_LIMIT:,} B limit (only {headroom:,} B headroom left).",
+            f"{size:,} bytes is close to the {HARD_BYTE_LIMIT:,} B limit{extra} (only {headroom:,} B headroom left).",
         )
 
     try:
@@ -141,18 +187,81 @@ def audit_markdown_file(path: Path, home: Path, report: AuditReport, kind: str) 
         if not meta:
             report.add("WARN", "frontmatter", label, "SKILL.md missing YAML frontmatter (expected name + description).")
         else:
-            if not meta.get("name"):
+            skill_name = meta.get("name", "")
+            if not skill_name:
                 report.add("WARN", "frontmatter", label, "SKILL.md frontmatter is missing 'name'.")
-            if not meta.get("description"):
+            else:
+                if len(skill_name) > SKILL_NAME_MAX_LEN or not SKILL_NAME_RE.match(skill_name):
+                    report.add(
+                        "ERROR",
+                        "frontmatter",
+                        label,
+                        f"Invalid skill name '{skill_name}' (must be lowercase hyphenated, <= {SKILL_NAME_MAX_LEN} chars).",
+                    )
+                folder_name = path.parent.name
+                if folder_name and skill_name != folder_name:
+                    report.add(
+                        "WARN",
+                        "frontmatter",
+                        label,
+                        f"Skill name '{skill_name}' does not match parent directory '{folder_name}'.",
+                    )
+
+            desc = meta.get("description", "")
+            if not desc:
                 report.add("WARN", "frontmatter", label, "SKILL.md frontmatter is missing 'description'.")
+            else:
+                if "<" in desc or ">" in desc:
+                    report.add(
+                        "ERROR",
+                        "frontmatter",
+                        label,
+                        "SKILL.md description contains '<' or '>' (rejected by OpenAI quick_validate.py and escaped by other hosts).",
+                    )
+                if len(desc) > SKILL_DESC_HARD_LEN:
+                    report.add(
+                        "ERROR",
+                        "frontmatter",
+                        label,
+                        f"SKILL.md description is {len(desc):,} chars (exceeds {SKILL_DESC_HARD_LEN:,}-char open-standard ceiling).",
+                    )
+                elif len(desc) > SKILL_DESC_WARN_LEN:
+                    report.add(
+                        "WARN",
+                        "frontmatter",
+                        label,
+                        f"SKILL.md description is {len(desc):,} chars (recommended <= {SKILL_DESC_WARN_LEN} chars; keep workflows out of description).",
+                    )
+
         line_count = len(text.splitlines())
-        if line_count > 500:
+        if line_count > SKILL_LINE_WARN_LIMIT:
             report.add(
                 "WARN",
                 "skill-length",
                 label,
-                f"SKILL.md has {line_count} lines (recommended <= 500 lines; move long specs into references/).",
+                f"SKILL.md has {line_count} lines (recommended <= {SKILL_LINE_WARN_LIMIT} lines; move long specs into flat references/).",
             )
+
+        body = strip_frontmatter(text)
+        if ESCAPING_LINK_RE.search(body):
+            report.add(
+                "WARN",
+                "portability",
+                label,
+                "SKILL.md contains escaping or home-rooted Markdown links (../, /Users/, /home/, ~); use intra-skill relative links or backtick citations.",
+            )
+
+    if kind in ("skill", "rule"):
+        for m in PERSONAL_HOME_RE.finditer(text):
+            user_seg = m.group(1).lower()
+            if user_seg not in PLACEHOLDER_USERS:
+                report.add(
+                    "WARN",
+                    "hardcoded-path",
+                    label,
+                    f"Hardcoded personal home path detected ('{m.group(0)}...'); prefer $HOME, ~, or repo-relative variables.",
+                )
+                break
 
 
 def scan_backups(directory: Path, home: Path, report: AuditReport) -> None:
@@ -283,14 +392,21 @@ def run_demo() -> AuditReport:
         bloated = "# Bloated AGENTS.md\n" + ("Rule line padding for demo truncation check.\n" * 572)
         (root / ".codex" / "AGENTS.md").write_text(bloated, encoding="utf-8")
 
-        # Simulated duplicate non-symlink global skill + 10 global skills + stray .bak
+        # Simulated duplicate non-symlink global skill + 10 global skills + stray .bak + portability pitfalls
         for i in range(1, 11):
             d = root / ".agents" / "skills" / f"demo-skill-{i:02d}"
             d.mkdir(parents=True)
-            (d / "SKILL.md").write_text(
-                f"---\nname: demo-skill-{i:02d}\ndescription: Demo skill {i}.\n---\n# Skill\n",
-                encoding="utf-8",
-            )
+            if i == 2:
+                (d / "SKILL.md").write_text(
+                    "---\nname: demo-skill-02\ndescription: Runs <custom> steps for demo tasks.\n---\n"
+                    "# Skill\nSee [shared](../other-skill/SKILL.md) for details.\n",
+                    encoding="utf-8",
+                )
+            else:
+                (d / "SKILL.md").write_text(
+                    f"---\nname: demo-skill-{i:02d}\ndescription: Demo skill {i}.\n---\n# Skill\n",
+                    encoding="utf-8",
+                )
         dup = root / ".gemini" / "config" / "skills" / "demo-skill-01"
         dup.mkdir(parents=True)
         (dup / "SKILL.md").write_text(
@@ -298,7 +414,7 @@ def run_demo() -> AuditReport:
             encoding="utf-8",
         )
         (root / ".gemini" / "config" / "rules" / "old-rule.md.bak").write_text("stale backup", encoding="utf-8")
-        return audit_environment(root, repo=None)
+        return audit_environment(root.resolve(), repo=None)
 
 
 def audit_templates_dir(repo_root: Path) -> AuditReport:

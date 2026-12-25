@@ -60,11 +60,13 @@ python3 scripts/audit_config.py --repo . --strict
 ```
 
 What `audit_config.py` catches automatically:
-- Any `AGENTS.md`, `GEMINI.md`, `rules/*.md`, or `SKILL.md` exceeding (`ERROR`) or approaching (`>= 20,000 B`, `WARN`) the **24,000-byte** Antigravity ceiling;
+- Any `AGENTS.md`, `GEMINI.md`, `rules/*.md`, or `SKILL.md` exceeding (`ERROR`) or approaching (`>= 20,000 B`, `WARN`) the **24,000-byte** Antigravity ceiling and 20,000-char compaction headroom;
 - Duplicate non-symlink skill folders drifting across `~/.agents/skills/`, `~/.codex/skills/`, and `~/.gemini/config/skills/`;
 - Broken symlinks and excess global skill counts (`> 8` unique global skills);
 - Stray `.bak` backup copies accidentally left inside scan directories;
-- Missing or invalid YAML frontmatter (`trigger`, `name`, `description`).
+- Frontmatter and cross-host skill issues: invalid `trigger` keys, invalid/mismatched `name` format (`<= 64` chars), forbidden `<` / `>` brackets in `description`, oversized descriptions (`> 500` warn / `> 1,024` error), `SKILL.md` files exceeding `500` lines, escaping Markdown links (`../`, `/Users/`, `/home/`, `~`), and hardcoded personal home paths.
+
+For full engineering-tier skill linting, pair `audit_config.py` with OpenAI's `quick_validate.py` and open-source cross-client linters such as [`agnix`](https://github.com/agent-sh/agnix) (`agnix -t codex` / `-t antigravity`) and [`skill-validator`](https://github.com/agent-ecosystem/skill-validator).
 
 ---
 
@@ -108,6 +110,17 @@ Keep project-specific skills inside `<repo>/.agents/skills/`, and keep pure help
 
 ---
 
+## Engineering-Tier Skill Authoring Highlights
+
+Both [`templates/AGENTS.md`](templates/AGENTS.md) (Section 4) and [`templates/gemini/rules/skill-and-workflow-authoring.md`](templates/gemini/rules/skill-and-workflow-authoring.md) bake in empirically grounded rules for writing skills that actually trigger and hold up across both **GPT-6.3 Astra** and **Gemini 4 Neon / Carbon**:
+
+- **Routing-grade `name` & `description`**: Keep `name` self-explanatory even when Codex omits descriptions by default, and keep `description` to **core capability + user intent + explicit negative boundaries for easily confused sibling skills** (`<= 500` chars target). Never summarize workflow steps inside `description` (models shortcut the summary and skip reading `SKILL.md`).
+- **Short hub, flat spokes**: Keep `SKILL.md` under `350` lines (`< 500` lines / `< 20,000` chars hard cap), open with an **intent-based routing table** instead of a 12-step waterfall, and keep `references/` strictly one level flat with *"Open when..."* pointers.
+- **Failure-matched phrasing**: Use **anti-patterns & `Gotchas`** for discipline or environment traps; use **clean positive recipes + anti-default calibration** (never long negation lists or vague *"unless necessary"* escape clauses) for output/visual shaping; offload fragile sequences to deterministic scripts, schemas, and `verify` loops rather than ALL-CAPS `MUST`/`NEVER`.
+- **Dual-model validation**: Because skill performance rarely transfers cleanly across model families, validate core skill changes with a `10–20` query trigger-boundary test plus separate **GPT-6.3 Astra** and **Gemini 4 Neon / Carbon** regression checks.
+
+---
+
 ## What's Inside
 
 ```text
@@ -115,14 +128,14 @@ codex-gemini-config/
 ├── assets/
 │   └── architecture.jpg                                # 4-layer cross-agent config architecture diagram
 ├── templates/
-│   ├── AGENTS.md                                       # Lean (~6.0 KB) universal rules for GPT-6.3 Astra & Gemini 4 Neon / Carbon
+│   ├── AGENTS.md                                       # Lean (~9.5 KB) universal rules for GPT-6.3 Astra & Gemini 4 Neon / Carbon
 │   ├── codex/
 │   │   └── config.snippet.toml                         # Minimal project_doc_max_bytes & skill toggle snippet
 │   └── gemini/rules/
-│       ├── skill-and-workflow-authoring.md             # On-demand rule (trigger: model_decision) for safe skill/rule edits
+│       ├── skill-and-workflow-authoring.md             # On-demand rule (trigger: model_decision) for engineering-tier skill/rule authoring
 │       └── visual-and-media-verification.md            # On-demand rule (trigger: model_decision) for UI/3D/video frame QA
 ├── scripts/
-│   └── audit_config.py                                 # Zero-dependency read-only 24KB / shadowing / backup / YAML auditor
+│   └── audit_config.py                                 # Zero-dependency read-only 24KB / shadowing / portability / YAML auditor
 └── LICENSE                                             # MIT
 ```
 
