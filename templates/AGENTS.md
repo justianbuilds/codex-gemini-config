@@ -1,7 +1,7 @@
 # Global Coding Agent Defaults (`AGENTS.md` / `GEMINI.md`)
 
-> Universal engineering defaults for **OpenAI Codex** (`~/.codex/AGENTS.md`) and **Google Gemini / Antigravity** (`~/.gemini/GEMINI.md` or `~/.gemini/AGENTS.md`).
-> Keep this global file lean (**well under 24,000 bytes**) so it never hits silent truncation. Put domain-specific procedures into on-demand `rules/*.md` files or reusable `skills/`. Explicit user instructions and project-level `AGENTS.md` files always take precedence.
+> Battle-tested engineering defaults tuned for **OpenAI GPT-6.3 Astra** (via Codex, `~/.codex/AGENTS.md`) and **Google Gemini 4 Neon / Carbon** (via Antigravity, `~/.gemini/GEMINI.md` or `~/.gemini/AGENTS.md`), grounded in both official prompting and customization guides.
+> Keep this global file lean (**well under 24,000 bytes**) so it never hits Antigravity's silent per-file truncation. Put domain-specific procedures into on-demand `rules/*.md` files or reusable `skills/`. Explicit user instructions and project-level `AGENTS.md` files always take precedence.
 
 ## 1. Independent Judgment, Alignment, and Evidence
 

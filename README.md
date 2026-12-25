@@ -2,12 +2,12 @@
 
 # codex-gemini-config
 
-**Battle-tested global configuration (`AGENTS.md`, `GEMINI.md`, conditional `rules/*.md`) and a 1-second read-only hygiene auditor for OpenAI Codex and Google Gemini / Antigravity.**
+**Battle-tested global configuration (`AGENTS.md`, `GEMINI.md`, on-demand `rules/*.md`) and a 1-second read-only hygiene auditor tuned specifically for OpenAI `GPT-6.3 Astra` (Codex) and Google `Gemini 4 Neon` & `Gemini 4 Carbon` (Antigravity).**
 
-*Fix silent 24 KB rule truncation, stop cross-client skill collisions, and curb agent reward-hacking before burning through your quotas.*
+*Grounded in both official model prompting & customization guides — fix silent 24 KB truncation, eliminate cross-client skill collisions, and curb agent reward-hacking before burning fresh quotas.*
 
 [![Release](https://img.shields.io/badge/Release-v0.1.0-8B5CF6?style=for-the-badge)](https://github.com/justianbuilds/codex-gemini-config/releases)
-[![Clients](https://img.shields.io/badge/Clients-Codex_%7C_Gemini_%7C_Antigravity-111827?style=for-the-badge)](#quick-setup)
+[![Models](https://img.shields.io/badge/Tuned_For-GPT--6.3_Astra_%7C_Gemini_4_Neon_%2F_Carbon-111827?style=for-the-badge)](#quick-setup)
 [![Zero Deps](https://img.shields.io/badge/Auditor-Python_Stdlib_Only-2AB878?style=for-the-badge)](#1-second-read-only-config-audit)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](LICENSE)
 [![Follow @justianbuilds](https://img.shields.io/badge/X-@justianbuilds-000000?style=for-the-badge&logo=x&logoColor=white)](https://x.com/justianbuilds)
@@ -20,7 +20,7 @@
 
 When OpenAI Codex and Google Antigravity quotas reset, most power users immediately throw massive multi-hour coding jobs at their agents without realizing their own global config is silently working against them.
 
-When I audited my dual **Codex + Google Antigravity** setup after running heavy multi-stage 3D and coding workflows, three silent bugs jumped right out:
+When I audited my dual **GPT-6.3 Astra (Codex) + Gemini 4 Neon / Carbon (Antigravity)** setup against both official prompting and customization guides after running nonstop multi-stage 3D and coding workflows, three silent bugs jumped right out:
 
 | Silent Bug | What Actually Happened | Clean Fix |
 | :--- | :--- | :--- |
@@ -32,15 +32,9 @@ When I audited my dual **Codex + Google Antigravity** setup after running heavy 
 
 ## Clean 4-Layer Cross-Agent Architecture
 
-```mermaid
-flowchart TD
-    L1["Layer 1 · Global Invariants (< 24 KB)<br/>~/.codex/AGENTS.md & ~/.gemini/GEMINI.md<br/>Judgment, non-destructive edits, verification, security"]
-    L2["Layer 2 · On-Demand Rules (< 24 KB each)<br/>~/.gemini/config/rules/*.md<br/>trigger: model_decision (loaded only when relevant)"]
-    L3["Layer 3 · Shared Infra Skills (<= 5-8)<br/>~/.agents/skills/<name>/ (single source of truth)<br/>Exposed to Codex / Gemini via symlinks only"]
-    L4["Layer 4 · Repo-Local Workflows & Pure Tools<br/><repo>/AGENTS.md + <repo>/.agents/skills/<br/>Pure helper scripts live in <repo>/tools/ (not skills/)"]
-
-    L1 --> L2 --> L3 --> L4
-```
+<p align="center">
+  <img src="assets/architecture.jpg" alt="4-Layer Global Config Architecture for GPT-6.3 Astra (Codex) and Gemini 4 Neon / Carbon (Antigravity)" width="100%" />
+</p>
 
 ---
 
@@ -118,8 +112,10 @@ Keep project-specific skills inside `<repo>/.agents/skills/`, and keep pure help
 
 ```text
 codex-gemini-config/
+├── assets/
+│   └── architecture.jpg                                # 4-layer cross-agent config architecture diagram
 ├── templates/
-│   ├── AGENTS.md                                       # Lean (~5.2 KB) universal rules for Codex & Gemini/Antigravity
+│   ├── AGENTS.md                                       # Lean (~6.0 KB) universal rules for GPT-6.3 Astra & Gemini 4 Neon / Carbon
 │   ├── codex/
 │   │   └── config.snippet.toml                         # Minimal project_doc_max_bytes & skill toggle snippet
 │   └── gemini/rules/
@@ -140,7 +136,7 @@ If you use **both** OpenAI Codex and Google Antigravity on the same repos, Antig
 ### Why keep global skills under 5–8?
 Every implicitly enabled global skill competes for routing attention and customization token budget on every prompt. Moving project workflows into `<repo>/.agents/skills/` and pure script libraries into `tools/` eliminates cross-project hijack and keeps context clean.
 
-### What stops GPT-6.3 / Gemini from faking completion or deleting tests?
+### What stops GPT-6.3 Astra and Gemini 4 Neon / Carbon from faking completion or deleting tests?
 Section 3 of [`templates/AGENTS.md`](templates/AGENTS.md) pairs explicit anti-cheat constraints (never weaken assertions, never silently substitute deliverables, never claim UI/3D/media passes from build logs alone) with independent judgment rules so the model challenges bad premises and reports real blockers cleanly.
 
 ---
