@@ -6,15 +6,23 @@
 
 *Grounded in both official model prompting & customization guides — fix silent 24 KB truncation, eliminate cross-client skill collisions, and curb agent reward-hacking before burning fresh quotas.*
 
+<p>
+  <strong>Built by Ian (<a href="https://x.com/justianbuilds">@justianbuilds</a>)</strong> ·
+  Live GPT-6.3 Astra &amp; Gemini 4 build logs and frontier stress tests drop first on <a href="https://x.com/justianbuilds"><strong>X (@justianbuilds) ↗</strong></a>
+</p>
+
+[![Follow @justianbuilds on X](https://img.shields.io/badge/X-@justianbuilds-000000?style=for-the-badge&logo=x&logoColor=white)](https://x.com/justianbuilds)
 [![Release](https://img.shields.io/badge/Release-v0.2.0-8B5CF6?style=for-the-badge)](https://github.com/justianbuilds/codex-gemini-config/releases)
 [![Models](https://img.shields.io/badge/Tuned_For-GPT--6.3_Astra_%7C_Gemini_4_Neon_%2F_Carbon-111827?style=for-the-badge)](#quick-setup)
 [![Zero Deps](https://img.shields.io/badge/Auditor-Python_Stdlib_Only-2AB878?style=for-the-badge)](#1-second-read-only-config-audit)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](LICENSE)
-[![Follow @justianbuilds](https://img.shields.io/badge/X-@justianbuilds-000000?style=for-the-badge&logo=x&logoColor=white)](https://x.com/justianbuilds)
 
 </div>
 
 ---
+
+> [!NOTE]
+> **Live agent workflows & sharing credit:** Follow **[@justianbuilds](https://x.com/justianbuilds)** on X for live `GPT-6.3 Astra`, `Gemini 4 Neon / Carbon`, and single-GPU 3DGS build logs. If you share or adapt this setup on X, tagging **[@justianbuilds](https://x.com/justianbuilds)** helps me jump in on config questions.
 
 ## Why This Repo Exists
 
